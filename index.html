@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fh1-nx: the cars' own wipers</title>
+<meta name="description" content="The wipers of the car models in Forza Horizon, moved by an experimental branch of fh1-nx.">
+<meta name="robots" content="noindex">
+<style>
+:root { color-scheme: light dark; --bg: #f4f5f6; --card: #fff; --ink: #16191d; --soft: #59616b; --line: #d6dade; --mark: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14171a; --card: #1d2125; --ink: #eceff2; --soft: #a2abb5; --line: #343a41; --mark: #ff8a80; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main, header { max-width: 1500px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 32px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 12px; }
+h2 { font-size: 20px; margin: 36px 0 12px; }
+header p { max-width: 75ch; margin: 0 0 10px; }
+.soft { color: var(--soft); }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+.clips { grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); }
+.card { display: block; width: 100%; padding: 0; text-align: left; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+button.card { cursor: pointer; }
+button.card:hover { border-color: var(--soft); }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+.card img, .card video, dialog img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
+.card span { display: block; padding: 8px 12px; }
+.tools { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 0; background: var(--bg); }
+.tools input { flex: 1 1 220px; max-width: 360px; padding: 9px 12px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+dialog { width: min(1500px, 96vw); max-height: 94vh; padding: 16px; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+dialog::backdrop { background: rgb(0 0 0 / .7); }
+dialog .top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+dialog h2 { flex: 1; margin: 0; }
+dialog button { padding: 7px 14px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.four { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); }
+figure { margin: 0; }
+figcaption { color: var(--soft); font-size: 14px; padding: 4px 0; }
+footer { padding: 36px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>The cars' own wipers, moving</h1>
+  <p>These are the wipers from the game's car models, seen from the cockpit. The game never moves them. An experimental branch of fh1-nx turns them about their own pivots.</p>
+  <p class="soft">The pictures come from the Linux build of the game, with the same rules and the same arithmetic as the Switch code. They are brightened, because the cabins are dark. It does not rain in them: they only show where the blades go.</p>
+  <p class="soft">The model's blades are stiff and the glass is curved. On a few cars a blade is up to about 6 cm off the glass on its way.</p>
+</header>
+<main>
+  <section id="clips-section">
+    <h2>In motion</h2>
+    <div class="grid clips" id="clips"></div>
+  </section>
+  <h2>Every car, with the blades at the far end of the sweep</h2>
+  <div class="tools">
+    <input id="find" type="search" placeholder="Find a car" aria-label="Find a car">
+    <span class="soft" id="count" aria-live="polite"></span>
+  </div>
+  <div class="grid" id="cars"></div>
+  <footer class="soft">Select a car to see four positions of its wipers. Unofficial test pictures, made for a review of the change.</footer>
+</main>
+<dialog id="view" aria-labelledby="name">
+  <div class="top"><h2 id="name"></h2><button id="prev">Previous</button><button id="next">Next</button><button id="close">Close</button></div>
+  <div class="four" id="four"></div>
+</dialog>
+<script>
+const CARS = [{"id": "ALF_8C_08", "name": "Alfa Romeo 8C Competizione", "year": "2008", "clip": false, "none": false}, {"id": "AST_DB5Vantage_64", "name": "Aston Martin DB5 Vantage", "year": "1964", "clip": false, "none": false}, {"id": "AST_DBR1_58", "name": "Aston Martin DBR1", "year": "1958", "clip": false, "none": true}, {"id": "AUD_R8GTSpyder_12", "name": "Audi R8 GT Spyder", "year": "2012", "clip": false, "none": false}, {"id": "AUD_SportQuattro_83", "name": "Audi Sport Quattro", "year": "1983", "clip": false, "none": false}, {"id": "AUD_TTRS_10", "name": "Audi TT RS", "year": "2010", "clip": false, "none": false}, {"id": "AUS_MiniCooperS_65", "name": "Austin Mini Cooper S", "year": "1965", "clip": false, "none": false}, {"id": "BMW_1M_11", "name": "BMW 1 Series M Coupe", "year": "2011", "clip": false, "none": false}, {"id": "BMW_2002Turbo_73", "name": "BMW 2002 Turbo", "year": "1973", "clip": false, "none": false}, {"id": "BMW_M1_81", "name": "BMW M1", "year": "1981", "clip": true, "none": false}, {"id": "BMW_M3E30_91", "name": "BMW M3 (E30)", "year": "1991", "clip": false, "none": false}, {"id": "BMW_M3E92_08", "name": "BMW M3 (E92)", "year": "2008", "clip": false, "none": false}, {"id": "BMW_M5_12", "name": "BMW M5", "year": "2012", "clip": false, "none": false}, {"id": "BMW_Z4sDrive28i_12", "name": "BMW Z4 sDrive28i", "year": "2012", "clip": false, "none": false}, {"id": "CAD_CTSVCoupe_11", "name": "Cadillac CTS-V Coupe", "year": "2011", "clip": false, "none": false}, {"id": "CHE_CamaroSS_69", "name": "Chevrolet Camaro SS", "year": "1969", "clip": false, "none": false}, {"id": "CHE_CamaroZL1_12", "name": "Chevrolet Camaro ZL1", "year": "2012", "clip": false, "none": false}, {"id": "CHE_CorvetteStingray_67", "name": "Chevrolet Corvette Stingray", "year": "1967", "clip": false, "none": false}, {"id": "CHE_ImpalaSS_64", "name": "Chevrolet Impala SS", "year": "1964", "clip": false, "none": false}, {"id": "DOD_ChallengerSRT8392_12", "name": "Dodge Challenger SRT8 392", "year": "2012", "clip": false, "none": false}, {"id": "DOD_ChargerRT_69", "name": "Dodge Charger R/T", "year": "1969", "clip": false, "none": false}, {"id": "DOD_ChargerSRT8_12", "name": "Dodge Charger SRT8", "year": "2012", "clip": false, "none": false}, {"id": "EAE_Speedster_12", "name": "Eagle Speedster", "year": "2012", "clip": true, "none": false}, {"id": "FER_250GT_60", "name": "Ferrari 250 GT", "year": "1960", "clip": false, "none": false}, {"id": "FER_250GTO_64", "name": "Ferrari 250 GTO", "year": "1964", "clip": false, "none": false}, {"id": "FER_250TestaRossa_57", "name": "Ferrari 250 Testa Rossa", "year": "1957", "clip": false, "none": true}, {"id": "FER_355Challenge_95", "name": "Ferrari 355 Challenge", "year": "1995", "clip": true, "none": false}, {"id": "FER_F142_10", "name": "Ferrari 458 Italia", "year": "2010", "clip": false, "none": false}, {"id": "FER_458Spider_12", "name": "Ferrari 458 Spider", "year": "2012", "clip": false, "none": false}, {"id": "FER_California_09", "name": "Ferrari California", "year": "2009", "clip": false, "none": false}, {"id": "FER_Dino246_69", "name": "Ferrari Dino 246 GT", "year": "1969", "clip": false, "none": false}, {"id": "FER_Enzo_02", "name": "Ferrari Enzo", "year": "2002", "clip": false, "none": false}, {"id": "FER_F40_87", "name": "Ferrari F40", "year": "1987", "clip": false, "none": false}, {"id": "FER_F50_95", "name": "Ferrari F50", "year": "1995", "clip": false, "none": false}, {"id": "FER_F50GT_96", "name": "Ferrari F50 GT", "year": "1996", "clip": false, "none": false}, {"id": "FER_GTO_84", "name": "Ferrari GTO", "year": "1984", "clip": false, "none": false}, {"id": "FIA_500AbarthSS_10", "name": "Fiat Abarth 500 esseesse", "year": "2010", "clip": false, "none": false}, {"id": "FIA_595_68", "name": "Fiat Abarth 595", "year": "1968", "clip": false, "none": false}, {"id": "FOR_SVTRaptor_12", "name": "Ford F-150 SVT Raptor", "year": "2012", "clip": false, "none": false}, {"id": "FOR_Fiesta_09", "name": "Ford Fiesta", "year": "2009", "clip": false, "none": false}, {"id": "FOR_FocusRS500_10", "name": "Ford Focus RS500", "year": "2010", "clip": false, "none": false}, {"id": "FOR_GT_05", "name": "Ford GT", "year": "2005", "clip": false, "none": false}, {"id": "FOR_GT40_66", "name": "Ford GT40", "year": "1966", "clip": false, "none": false}, {"id": "FOR_MustangBOSS429_70", "name": "Ford Mustang Boss 429", "year": "1970", "clip": false, "none": false}, {"id": "FOR_RS200Evolution_87", "name": "Ford RS200 Evolution", "year": "1987", "clip": false, "none": false}, {"id": "FOR_ShelbyGT500_13", "name": "Ford Shelby GT500", "year": "2013", "clip": false, "none": false}, {"id": "FOR_RS500_87", "name": "Ford Sierra Cosworth RS500", "year": "1987", "clip": false, "none": false}, {"id": "HON_CivicR_04", "name": "Honda Civic Type R", "year": "2004", "clip": false, "none": false}, {"id": "HON_CRXsi_91", "name": "Honda CR-X SiR", "year": "1991", "clip": false, "none": false}, {"id": "HON_IntegraR_02", "name": "Honda Integra Type R", "year": "2002", "clip": false, "none": false}, {"id": "HON_NSXRGT_05", "name": "Honda NSX-R GT", "year": "2005", "clip": false, "none": false}, {"id": "HYU_GenesisCoupe_13", "name": "Hyundai Genesis Coupe", "year": "2013", "clip": false, "none": false}, {"id": "JAG_DType_56", "name": "Jaguar D-Type", "year": "1956", "clip": false, "none": true}, {"id": "JAG_XKRS_12", "name": "Jaguar XKR-S", "year": "2012", "clip": false, "none": false}, {"id": "CHR_JeepGCSRT8_12", "name": "Jeep Grand Cherokee SRT8", "year": "2012", "clip": false, "none": false}, {"id": "LAM_GallardoLP570_11", "name": "Lamborghini Gallardo LP570-4", "year": "2011", "clip": false, "none": false}, {"id": "LAM_MiuraP400_67", "name": "Lamborghini Miura P400", "year": "1967", "clip": true, "none": false}, {"id": "LAM_LP6704SV_10", "name": "Lamborghini Murcielago LP670-4 SV", "year": "2010", "clip": false, "none": false}, {"id": "LAM_SestoElemento_11", "name": "Lamborghini Sesto Elemento", "year": "2011", "clip": false, "none": false}, {"id": "LAN_Delta_92", "name": "Lancia Delta HF Integrale", "year": "1992", "clip": false, "none": false}, {"id": "LAN_DeltaS4_86", "name": "Lancia Delta S4", "year": "1986", "clip": false, "none": false}, {"id": "LAN_Stratos_74", "name": "Lancia Stratos HF", "year": "1974", "clip": false, "none": false}, {"id": "LR_RangeRover_12", "name": "Land Rover Range Rover", "year": "2012", "clip": false, "none": false}, {"id": "LEX_ISF_09", "name": "Lexus IS F", "year": "2009", "clip": false, "none": false}, {"id": "LEX_LFA_10", "name": "Lexus LFA", "year": "2010", "clip": false, "none": false}, {"id": "LOT_2Eleven_09", "name": "Lotus 2-Eleven", "year": "2009", "clip": false, "none": true}, {"id": "LOT_ElanSprint_72", "name": "Lotus Elan Sprint", "year": "1972", "clip": false, "none": false}, {"id": "LOT_EVORAS_11", "name": "Lotus Evora S", "year": "2011", "clip": false, "none": false}, {"id": "LOT_Exige240_06", "name": "Lotus Exige Cup 240", "year": "2006", "clip": false, "none": false}, {"id": "MAS_GranTurismoS_10", "name": "Maserati GranTurismo S", "year": "2010", "clip": false, "none": false}, {"id": "MAZ_Miata_94", "name": "Mazda MX-5 Miata", "year": "1994", "clip": false, "none": false}, {"id": "MAZ_MX5SL_10", "name": "Mazda MX-5 Superlight", "year": "2010", "clip": false, "none": true}, {"id": "MAZ_RX7_97", "name": "Mazda RX-7", "year": "1997", "clip": false, "none": false}, {"id": "MAZ_RX8Mazdaspeed_04", "name": "Mazda RX-8 Mazdaspeed", "year": "2004", "clip": true, "none": false}, {"id": "MCL_MP412C_11", "name": "McLaren MP4-12C", "year": "2011", "clip": false, "none": false}, {"id": "MER_300SL_54", "name": "Mercedes-Benz 300 SL", "year": "1954", "clip": false, "none": false}, {"id": "MER_C63AMG_12", "name": "Mercedes-Benz C 63 AMG", "year": "2012", "clip": true, "none": false}, {"id": "MER_ML63AMG_09", "name": "Mercedes-Benz ML 63 AMG", "year": "2009", "clip": false, "none": false}, {"id": "MER_S65AMG_12", "name": "Mercedes-Benz S 65 AMG", "year": "2012", "clip": false, "none": false}, {"id": "MER_SL65AMG_09", "name": "Mercedes-Benz SL 65 AMG", "year": "2009", "clip": false, "none": false}, {"id": "MER_SLSAMG_11", "name": "Mercedes-Benz SLS AMG", "year": "2011", "clip": false, "none": false}, {"id": "MIN_Coopers_11", "name": "MINI Cooper S", "year": "2011", "clip": false, "none": false}, {"id": "MIN_CoupeJCW_12", "name": "MINI John Cooper Works Coupe", "year": "2012", "clip": false, "none": false}, {"id": "MIT_LancerEvoVIGSR_99", "name": "Mitsubishi Lancer Evolution VI GSR", "year": "1999", "clip": false, "none": false}, {"id": "MIT_LancerEvoXGSR_08", "name": "Mitsubishi Lancer Evolution X GSR", "year": "2008", "clip": false, "none": false}, {"id": "NIS_370Z_10", "name": "Nissan 370Z", "year": "2010", "clip": false, "none": false}, {"id": "NIS_Fairlady432Z_69", "name": "Nissan Fairlady Z 432", "year": "1969", "clip": false, "none": false}, {"id": "NIS_SilviaSpecR_00", "name": "Nissan Silvia Spec-R", "year": "2000", "clip": false, "none": false}, {"id": "NIS_Skyline2000GTR_71", "name": "Nissan Skyline 2000GT-R", "year": "1971", "clip": false, "none": false}, {"id": "NIS_SkylineGTRVSpecII_02", "name": "Nissan Skyline GT-R V-Spec II", "year": "2002", "clip": false, "none": false}, {"id": "NOB_M600_10", "name": "Noble M600", "year": "2010", "clip": false, "none": false}, {"id": "PAG_Huayra_12", "name": "Pagani Huayra", "year": "2012", "clip": true, "none": false}, {"id": "PEU_205T16_84", "name": "Peugeot 205 Turbo 16", "year": "1984", "clip": false, "none": false}, {"id": "CHR_Cuda426_71", "name": "Plymouth Cuda 426", "year": "1971", "clip": false, "none": false}, {"id": "PON_FirebirdTransAm_77", "name": "Pontiac Firebird Trans Am", "year": "1977", "clip": false, "none": false}, {"id": "PON_GTOJudge_69", "name": "Pontiac GTO Judge", "year": "1969", "clip": false, "none": false}, {"id": "RAD_SR8LM_10", "name": "Radical SR8 LM", "year": "2010", "clip": false, "none": true}, {"id": "RUF_Yellowbird_87", "name": "RUF CTR Yellowbird", "year": "1987", "clip": false, "none": false}, {"id": "RUF_RGT8_11", "name": "RUF RGT-8", "year": "2011", "clip": false, "none": false}, {"id": "RUF_Rt12R_11", "name": "RUF Rt 12 R", "year": "2011", "clip": false, "none": false}, {"id": "SAL_S5SRaptor_10", "name": "Saleen S5S Raptor", "year": "2010", "clip": false, "none": false}, {"id": "SAL_S7_04", "name": "Saleen S7", "year": "2004", "clip": false, "none": false}, {"id": "SCI_FRS_13", "name": "Scion FR-S", "year": "2013", "clip": false, "none": false}, {"id": "VIP_Viper_13", "name": "SRT Viper GTS", "year": "2013", "clip": false, "none": false}, {"id": "SSC_UltimateAero_10", "name": "SSC Ultimate Aero", "year": "2010", "clip": false, "none": false}, {"id": "SUB_Impreza22b_98", "name": "Subaru Impreza 22B STi", "year": "1998", "clip": false, "none": false}, {"id": "SUB_WRXSTi_11", "name": "Subaru WRX STI", "year": "2011", "clip": true, "none": false}, {"id": "TOY_Sprinter_85", "name": "Toyota Sprinter Trueno GT Apex", "year": "1985", "clip": false, "none": false}, {"id": "TOY_SupraRZ_98", "name": "Toyota Supra RZ", "year": "1998", "clip": false, "none": false}, {"id": "TVR_Sagaris_05", "name": "TVR Sagaris", "year": "2005", "clip": false, "none": false}, {"id": "VW_BEETLE_68", "name": "Volkswagen Beetle", "year": "1968", "clip": false, "none": false}, {"id": "VW_IECorrado_95", "name": "Volkswagen Corrado VR6", "year": "1995", "clip": false, "none": false}, {"id": "VW_GolfGTi16vMk2_92", "name": "Volkswagen Golf GTI 16v Mk2", "year": "1992", "clip": false, "none": false}, {"id": "VW_GolfR_10", "name": "Volkswagen Golf R", "year": "2010", "clip": false, "none": false}, {"id": "VW_RabbitGTI_84", "name": "Volkswagen Rabbit GTI", "year": "1984", "clip": false, "none": false}, {"id": "VW_SciroccoR_11", "name": "Volkswagen Scirocco R", "year": "2011", "clip": false, "none": false}];
+const PLACES = ["At rest", "One third of the sweep", "Two thirds of the sweep", "The far end"];
+const $ = (id) => document.getElementById(id);
+const make = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const title = (car) => `${car.name} (${car.year})`;
+const picture = (car, i) => make("img", { src: `img/${car.id}_${i}.jpg`, alt: `${title(car)}, wipers: ${PLACES[i].toLowerCase()}`, width: 960, height: 540 });
+let list = CARS, at = 0;
+
+for (const car of CARS.filter((c) => c.clip)) {
+  $("clips").append(make("div", { className: "card" },
+    make("video", { src: `clips/${car.id}.mp4`, controls: true, muted: true, loop: true, playsInline: true, preload: "metadata", ariaLabel: title(car) }),
+    make("span", {}, title(car))));
+}
+$("clips-section").hidden = !$("clips").children.length;
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const seen = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause()), { threshold: 0.4 });
+  document.querySelectorAll("video").forEach((v) => seen.observe(v));
+}
+
+function show(i) {
+  at = (i + list.length) % list.length;
+  const car = list[at];
+  $("name").textContent = title(car);
+  $("four").replaceChildren(...(car.none ? [3] : [0, 1, 2, 3]).map((p) =>
+    make("figure", {}, picture(car, p), make("figcaption", {}, car.none ? "This car has no wipers" : PLACES[p]))));
+  if (!$("view").open) $("view").showModal();
+}
+function draw() {
+  const words = $("find").value.toLowerCase().split(/\s+/).filter(Boolean);
+  list = CARS.filter((c) => words.every((w) => title(c).toLowerCase().includes(w)));
+  $("count").textContent = list.length === 1 ? "1 car" : `${list.length} cars`;
+  $("cars").replaceChildren(...list.map((car, i) => {
+    const img = picture(car, 3);
+    img.loading = "lazy";
+    return make("button", { className: "card", onclick: () => show(i) }, img, make("span", {}, title(car) + (car.none ? ", no wipers" : "")));
+  }));
+}
+$("find").oninput = draw;
+$("prev").onclick = () => show(at - 1);
+$("next").onclick = () => show(at + 1);
+$("close").onclick = () => $("view").close();
+$("view").onclick = (e) => { if (e.target === $("view")) $("view").close(); };
+$("view").onkeydown = (e) => { if (e.key === "ArrowLeft") show(at - 1); if (e.key === "ArrowRight") show(at + 1); };
+draw();
+</script>
+</body>
+</html>
